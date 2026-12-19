@@ -98,7 +98,7 @@
     0 0 0 2px #ffdf92,
     0 0 21px #ffcd5652;
 }
-.board[data-stage='开拍'] .duel .backs {
+.board[data-stage='开牌'] .duel .backs {
   animation: turn-over 0.32s ease-in both;
 }
 .board .duel .cardrow > .pcard {

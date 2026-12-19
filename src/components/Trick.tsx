@@ -94,7 +94,7 @@ export function Trick({ me, plays, blind, covered, count, stage, winner, burst }
         <div
           key={message}
           role="status"
-          className={'flourish ' + (result ? 'victory' : stage === '开拍' ? 'open' : 'tick')}
+          className={'flourish ' + (result ? 'victory' : stage === '开牌' ? 'open' : 'tick')}
         >
           <strong data-text={message}>{message}</strong>
         </div>

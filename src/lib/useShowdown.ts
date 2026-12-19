@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import type { View } from '../rules';
 import { burstMs, revealedBomb } from './cues';
 
-const stages = ['3', '2', '1', '开拍', 'flip', 'result'] as const;
+const stages = ['3', '2', '1', '开牌', 'flip', 'result'] as const;
 const durations = [1000, 1000, 1000, 320, 340, 1050];
 
 // 跟牌完成后，先展示双方扣牌。倒数期间不把新积分、历史或牌面交给界面。
