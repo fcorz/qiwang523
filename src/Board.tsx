@@ -2,6 +2,9 @@ import { useEffect, useState, useRef } from 'react';
 import {
   BookOpen,
   ChevronLeft,
+  Crown,
+  Equal,
+  Frown,
   History,
   Volume2,
   VolumeX,
@@ -179,18 +182,28 @@ export function Tools() {
         <Modal title="游戏规则" close={() => setHelp(false)}>
           <article>
             <h3>牌面大小</h3>
-            <b>7 ＞ 大王 ＞ 小王 ＞ 5 ＞ 2 ＞ 3</b>
-            <p>＞ A ＞ K ＞ Q ＞ J ＞ 10 ＞ 9 ＞ 8 ＞ 6 ＞ 4</p>
-            <h3>明牌抢分</h3>每人 5
-            张，同型大管小，对子不能管单张。也可选“不要”。一方不要，赢家收走本轮所有分数牌，先补满 5
-            张并继续先出。手牌出完仍可被管。
-            <h3>炸弹</h3>三张相同可管单张和对子。炸中炸（7、任一王、5、2、3）＞ 王炸 ＞ 四炸 ＞
-            三炸。同级按点数比较，两套炸中炸等大。
-            <h3>闷牌</h3>牌堆用尽，从历史非分数牌中随机补足，双方各持最后 5
-            张。先手扣下合法牌型，对方跟同样张数，能组合法牌型就必须组，必要时拆炸弹，否则凑散牌。散牌必输。
-            <p>同时翻牌，赢家收分并先出。平手各收自己的分，原先手继续。不再补牌。</p>
-            <h3>胜负</h3>5 每张 5 分，10 和 K 每张 10 分。打完闷牌后总分 100，分高者赢，50 比 50
-            为平局。赢家下局先出，平局随机。
+            <p className="ranks">
+              <b>7 ＞ 大王 ＞ 小王 ＞ 5 ＞ 2 ＞ 3</b>
+              <br />＞ A ＞ K ＞ Q ＞ J ＞ 10 ＞ 9 ＞ 8 ＞ 6 ＞ 4
+            </p>
+            <h3>明牌抢分</h3>
+            <p>每人起手 5 张。同牌型大管小，对子不能管单张。手牌出完，对方仍能管。</p>
+            <p>跟牌时可以选“不要”。对方收走本轮所有分数牌，先补满 5 张，再先出牌。</p>
+            <h3>炸弹</h3>
+            <p>炸中炸 ＞ 王炸 ＞ 四炸 ＞ 三炸</p>
+            <p>炸弹能管单张和对子。三炸、四炸分别由三张、四张相同点数的牌组成，同级比点数。</p>
+            <p>大小王一起出是王炸。7、任一王、5、2、3 组成炸中炸，两套炸中炸一样大。</p>
+            <h3>闷牌</h3>
+            <p>牌堆用尽时，从打过的非分数牌中随机补足，让双方各有最后 5 张牌。之后不再补牌。</p>
+            <p>
+              先手扣下合法牌型，对方跟同样张数。能组合法牌型就必须组，必要时拆炸弹。实在组不出才可跟散牌，散牌必输。
+            </p>
+            <p>双方同时翻牌，赢家收分并先出。平手时各收自己的分，原先手继续。</p>
+            <h3>胜负</h3>
+            <p>
+              5 每张 5 分，10 和 K 每张 10 分，共 100 分。打完闷牌后分高者赢，下局先出。50 比 50
+              为平局，下局随机先出。
+            </p>
           </article>
         </Modal>
       )}
@@ -208,13 +221,24 @@ type Props = {
   leave: () => void;
 };
 const words = (cards: Card[]) => cards.map(cardLabel).join(' ');
+export function ResultBadge({ diff }: { diff: number }) {
+  const Icon = diff > 0 ? Crown : diff < 0 ? Frown : Equal;
+  return (
+    <span className={'resultBadge ' + (diff > 0 ? 'win' : diff < 0 ? 'loss' : 'draw')}>
+      <Icon size={16} aria-hidden="true" />
+      {diff > 0 ? '胜利' : diff < 0 ? '失败' : '平局'}
+    </span>
+  );
+}
 function Summary({ v, names }: { v: View; names: string[] }) {
+  const scores = v.won.map(sum);
   return (
     <>
       {[v.me, 1 - v.me].map((i) => (
         <div key={i} className="scoreline">
+          {v.over && <ResultBadge diff={scores[i] - scores[1 - i]} />}
           <strong>{names[i]}</strong>
-          <b>{sum(v.won[i])} 分</b>
+          <b>{scores[i]} 分</b>
           <small>{words(v.won[i]) || '尚未收分'}</small>
         </div>
       ))}
@@ -244,6 +268,7 @@ function RecordList({ v, names }: { v: View; names: string[] }) {
               第 {v.log.length - i} 回合 · {r.blind ? '闷牌' : '明牌'}
             </b>
             <span>
+              {r.winner !== null && <Crown size={15} aria-hidden="true" />}
               {r.winner === null
                 ? '平手，各得 ' + r.gain[0] + ' 分'
                 : names[r.winner] + ' +' + r.gain[r.winner]}
@@ -284,7 +309,7 @@ export function Board({ v: live, names, online, round, ready, act, again, leave 
     setHint('');
     if (covered) {
       if (stage === '3') playSound('cover');
-      if (stage !== '开拍') playSound('count', 0.08);
+      if (stage !== '开牌') playSound('count', 0.08);
       return;
     }
     setScene(over ? 'end' : blind ? 'blind' : 'table');

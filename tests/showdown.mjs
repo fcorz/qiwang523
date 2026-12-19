@@ -128,9 +128,10 @@ try {
   await press('提示');
   await p.waitForTimeout(320);
   await press('扣牌');
-  for (const stage of ['3', '2', '1', '开拍', 'flip', 'result']) {
+  for (const stage of ['3', '2', '1', '开牌', 'flip', 'result']) {
     await p.waitForFunction((s) => document.querySelector('.board')?.dataset.stage === s, stage);
-    if (['3', '2', '1', '开拍'].includes(stage)) {
+    if (['3', '2', '1', '开牌'].includes(stage)) {
+      assert.equal(await p.locator('.flourish strong').textContent(), stage);
       assert.equal(await p.locator('.trick .pcard--back').count(), 4);
       assert.equal(
         await p
@@ -148,10 +149,65 @@ try {
   assert.equal(await p.locator('.trick .pcard:not(.pcard--back)').count(), 4);
   assert.equal(await p.locator('.victory').innerText(), '我方胜利');
   await p.getByRole('dialog', { name: '你赢了' }).waitFor();
+  const badges = p.locator('.resultBadge');
+  assert.deepEqual(await badges.allTextContents(), ['胜利', '失败']);
   assert.equal(await p.locator('.mine b').innerText(), '60 分');
   await p.waitForTimeout(520);
-  // 平手后原先手仍是电脑。即使电脑已出下一手，也要先完整展示这一轮。
+  await shot('summary');
   if (!process.env.DEMO) {
+    await press('关闭');
+    await press('牌局记录');
+    assert.deepEqual(await badges.allTextContents(), ['胜利', '失败']);
+    await press('关闭');
+    await press('查看结算');
+    await press('返回大厅');
+    await p.evaluate(() => {
+      const results = JSON.parse(localStorage.getItem('qw.results'));
+      for (const mine of [35, 50])
+        results.push({
+          id: String(mine),
+          mine,
+          theirs: 100 - mine,
+          mode: '好友',
+          opponent: '清风',
+        });
+      localStorage.setItem('qw.results', JSON.stringify(results));
+    });
+    await p.reload();
+    await press('我的战绩');
+    assert.deepEqual(await badges.allTextContents(), [
+      '胜利',
+      '失败',
+      '失败',
+      '胜利',
+      '平局',
+      '平局',
+    ]);
+    await shot('history');
+    await press('关闭');
+    await press('游戏规则');
+    const rules = p.getByRole('dialog', { name: '游戏规则' });
+    for (const viewport of [size, { width: 320, height: 568 }, { width: 568, height: 320 }]) {
+      await p.setViewportSize(viewport);
+      assert.ok(
+        await rules.evaluate((el) => {
+          el.scrollTop = el.scrollHeight;
+          const last = el.querySelector('article p:last-child').getBoundingClientRect();
+          const header = el.querySelector('header').getBoundingClientRect();
+          const panel = el.getBoundingClientRect();
+          el.scrollTop = 0;
+          return (
+            el.scrollWidth === el.clientWidth &&
+            last.bottom <= panel.bottom + 1 &&
+            header.top >= panel.top - 1
+          );
+        }),
+      );
+      await shot('rules-' + viewport.width);
+    }
+    await p.setViewportSize(size);
+    await press('关闭');
+    // 平手后原先手仍是电脑。即使电脑已出下一手，也要先完整展示这一轮。
     state.hands = [[card(2, 4), card(3, 5)], [card(4, 6)]];
     state.won = [[], []];
     state.plays = [{ seat: 1, cards: [card(15, 4, 'H')] }];
@@ -162,6 +218,7 @@ try {
     await p.locator('[data-stage="2"]').waitFor();
     assert.equal(await p.locator('.trick .pcard--back').count(), 2);
     await press('牌局记录');
+    assert.equal(await badges.count(), 0);
     assert.equal(await p.locator('.record').count(), 1);
     assert.ok(!(await p.locator('.record').innerText()).includes('♥'));
     await press('关闭');

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Bot, UsersRound, History, Copy, ChevronLeft, Check, UserRound } from 'lucide-react';
 import { createDeck } from './core/cards';
 import { PlayingCard } from './components/PlayingCard';
-import { Board, Tools, Modal } from './Board';
+import { Board, Tools, Modal, ResultBadge } from './Board';
 import { sum, victor, type View, type State } from './rules';
 import { makeTable } from './game';
 import { useRoom } from './lib/online';
@@ -308,14 +308,21 @@ function Home({
         <Modal title="最近战绩" close={() => setPanel('')}>
           {!results.length && <p>打完一局后，比分会保存在这台设备上。</p>}
           {results.map((r) => (
-            <div key={r.id} className="scoreline">
-              <strong>
-                {r.mode} · {r.opponent}
-              </strong>
-              <b>
-                {r.mine} : {r.theirs}　
-                {r.mine === r.theirs ? '平' : r.mine > r.theirs ? '胜' : '负'}
-              </b>
+            <div key={r.id} className="matchResult">
+              <div>
+                <strong>我</strong>
+                <ResultBadge diff={r.mine - r.theirs} />
+              </div>
+              <div>
+                <small>{r.mode}</small>
+                <b>
+                  {r.mine} : {r.theirs}
+                </b>
+              </div>
+              <div>
+                <strong>{r.opponent}</strong>
+                <ResultBadge diff={r.theirs - r.mine} />
+              </div>
             </div>
           ))}
         </Modal>
