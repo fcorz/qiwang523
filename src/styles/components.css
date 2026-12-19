@@ -1,0 +1,351 @@
+/* ============================== 卡牌 ============================== */
+.pcard {
+  --w: var(--cw);
+  position: relative;
+  flex: none;
+  width: var(--w);
+  height: calc(var(--w) * 1.4);
+  border-radius: calc(var(--w) * 0.085);
+  background: var(--card-face);
+  box-shadow:
+    var(--card-shadow),
+    inset 0 0 0 1px var(--card-edge);
+  color: var(--card-black);
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+  font-family: var(--font-card);
+  transition:
+    translate 0.16s var(--ease),
+    box-shadow 0.16s var(--ease),
+    filter 0.16s var(--ease);
+}
+.pcard[data-suit='H'] {
+  color: var(--card-red);
+}
+.pcard[data-suit='D'] {
+  color: var(--suit-d, var(--card-red));
+}
+.pcard[data-suit='C'] {
+  color: var(--suit-c, var(--card-black));
+}
+:root[data-four-color] {
+  --suit-d: var(--card-blue);
+  --suit-c: var(--card-green);
+}
+.pcard::before {
+  /* 纸面高光：放在内容下面，避免冲淡点数 */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 38%);
+  pointer-events: none;
+}
+.pcard__index {
+  position: absolute;
+  left: calc(var(--w) * 0.07);
+  top: calc(var(--w) * 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(var(--w) * 0.3);
+  line-height: 1;
+}
+.pcard__rank {
+  font-size: calc(var(--w) * 0.31);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.pcard__rank.is-ten {
+  letter-spacing: -0.09em;
+  font-size: calc(var(--w) * 0.27);
+  margin-left: -0.06em;
+}
+.pcard__suit {
+  width: calc(var(--w) * 0.2);
+  height: calc(var(--w) * 0.2);
+  margin-top: calc(var(--w) * 0.035);
+}
+.pcard__pip {
+  position: absolute;
+  right: calc(var(--w) * 0.1);
+  bottom: calc(var(--w) * 0.12);
+  width: calc(var(--w) * 0.46);
+  height: calc(var(--w) * 0.46);
+  opacity: 0.92;
+}
+.pcard__pip.is-ace {
+  right: calc(var(--w) * 0.14);
+  bottom: calc(var(--w) * 0.2);
+  width: calc(var(--w) * 0.56);
+  height: calc(var(--w) * 0.56);
+}
+.pcard__court {
+  position: absolute;
+  right: calc(var(--w) * 0.08);
+  bottom: calc(var(--w) * 0.12);
+  width: calc(var(--w) * 0.6);
+  height: calc(var(--w) * 0.6);
+}
+.pcard--joker {
+  color: var(--card-black);
+}
+.pcard--joker.is-big {
+  color: var(--card-red);
+}
+.pcard__jindex {
+  position: absolute;
+  left: calc(var(--w) * 0.08);
+  top: calc(var(--w) * 0.07);
+  writing-mode: vertical-rl;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: calc(var(--w) * 0.2);
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+.pcard__jcenter {
+  position: absolute;
+  right: calc(var(--w) * 0.07);
+  bottom: calc(var(--w) * 0.12);
+  width: calc(var(--w) * 0.62);
+  height: calc(var(--w) * 0.62);
+}
+.pcard--joker:not(.is-big) .pcard__jcenter {
+  opacity: 0.85;
+}
+.pcard__wild {
+  position: absolute;
+  right: calc(var(--w) * 0.06);
+  top: calc(var(--w) * 0.06);
+  width: calc(var(--w) * 0.26);
+  height: calc(var(--w) * 0.26);
+  border-radius: 50%;
+  background: var(--gold);
+  color: #fff;
+  font-size: calc(var(--w) * 0.15);
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-ui);
+}
+.pcard--back {
+  background: var(--card-face);
+  padding: calc(var(--w) * 0.05);
+}
+.pcard__back {
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--w) * 0.05);
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.07) 0 1px,
+      transparent 1px calc(var(--w) * 0.09)
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.07) 0 1px,
+      transparent 1px calc(var(--w) * 0.09)
+    ),
+    linear-gradient(160deg, var(--card-back-1), var(--card-back-2));
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.pcard__emblem {
+  font-family: var(--font-display);
+  font-size: calc(var(--w) * 0.3);
+  color: rgba(231, 200, 134, 0.75);
+  width: calc(var(--w) * 0.48);
+  height: calc(var(--w) * 0.48);
+  border-radius: 50%;
+  border: 1px solid rgba(231, 200, 134, 0.45);
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+.pcard.is-selected {
+  box-shadow:
+    0 0 0 2px var(--felt-accent),
+    0 10px 24px rgba(0, 0, 0, 0.28);
+}
+.pcard.is-dim {
+  filter: brightness(0.62) saturate(0.7);
+}
+.pcard.is-highlight {
+  box-shadow:
+    0 0 0 2px var(--felt-accent),
+    0 0 18px rgba(231, 200, 134, 0.55);
+}
+
+/* ============================== 手牌 ============================== */
+.hand {
+  position: relative;
+  width: 100%;
+  touch-action: none;
+  user-select: none;
+}
+.hand__card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  cursor: pointer;
+  animation: deal-in 0.42s var(--ease-out) both;
+}
+.hand.is-disabled .hand__card {
+  cursor: default;
+}
+@keyframes deal-in {
+  from {
+    opacity: 0;
+    transform: translateY(-36px) rotate(-4deg) scale(0.9);
+  }
+}
+
+.cardrow {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding-right: calc(var(--w) * var(--ov));
+}
+.cardrow > .pcard {
+  margin-right: calc(var(--w) * var(--ov) * -1);
+  animation: play-in 0.32s var(--ease-out) both;
+}
+.cardrow.from-left > .pcard {
+  --dx: -40px;
+}
+.cardrow.from-right > .pcard {
+  --dx: 40px;
+}
+.cardrow.from-top > .pcard {
+  --dy: -40px;
+}
+.cardrow.from-bottom > .pcard {
+  --dy: 50px;
+}
+@keyframes play-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--dx, 0), var(--dy, 0)) scale(0.88);
+  }
+}
+
+/* ============================== 按钮 ============================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 99px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition:
+    transform 0.12s var(--ease),
+    background 0.16s,
+    box-shadow 0.16s,
+    opacity 0.16s;
+  user-select: none;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn:disabled {
+  opacity: 0.42;
+}
+.btn--sm {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.btn--md {
+  height: 40px;
+  padding: 0 20px;
+  font-size: 14.5px;
+}
+.btn--lg {
+  height: 50px;
+  padding: 0 28px;
+  font-size: 16px;
+}
+.btn--block {
+  width: 100%;
+}
+.btn--primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.btn--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, #000);
+}
+.btn--secondary {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.btn--secondary:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.btn--ghost {
+  color: var(--ink-2);
+}
+.btn--ghost:hover:not(:disabled) {
+  background: var(--line);
+  color: var(--ink);
+}
+.btn--gold {
+  background: linear-gradient(180deg, #f0d59b, #c9a25b);
+  color: #33240c;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.btn--danger {
+  background: var(--danger);
+  color: #fff;
+}
+/* 牌桌上的按钮 */
+.btn--felt {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--felt-ink);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
+}
+.btn--felt:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+.btn--felt-primary {
+  background: linear-gradient(180deg, #f6e1b0, #d6b06b);
+  color: #33240c;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.btn--felt-primary:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.iconbtn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  color: inherit;
+  transition: background 0.15s;
+  flex: none;
+}
+.iconbtn:hover {
+  background: var(--line);
+}
+.iconbtn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

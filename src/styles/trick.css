@@ -1,0 +1,321 @@
+/* 后手偏右落下，底牌向左扇开，在左上角保留点数和花色。 */
+.trick {
+  --cw-sm: min(23vw, 14dvh, 136px);
+  --ch: calc(var(--cw-sm) * 1.4);
+  --caption: clamp(24px, 3.6dvh, 34px);
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  min-height: calc(var(--ch) * 1.25 + 2 * var(--caption));
+}
+.trick .group {
+  grid-area: 1/1;
+  flex-direction: column;
+}
+.trick small {
+  display: grid;
+  place-items: center;
+  height: var(--caption);
+  white-space: nowrap;
+  font-size: clamp(13px, 3.6vw, 17px);
+  font-weight: 600;
+  color: var(--felt-ink);
+}
+.stack .cardrow {
+  transition: transform 0.24s var(--ease-out);
+}
+.stack .group:first-child .cardrow {
+  transform: translate(var(--rear-offset), -1.5%) rotate(var(--rear));
+}
+.stack .compressed .pcard:first-child {
+  z-index: 1;
+}
+.stack .group:nth-child(2) .cardrow {
+  transform: translate(var(--offset), 1.5%) rotate(var(--front));
+  filter: drop-shadow(-2px 3px 4px #001b1c55);
+}
+.stack .group:nth-child(2) {
+  z-index: 1;
+}
+.stack small {
+  position: absolute;
+}
+.stack .group:first-child small {
+  top: 0;
+  margin-right: calc(0.42 * var(--cw-sm));
+}
+.stack .group:nth-child(2) small {
+  bottom: 0;
+  margin-left: calc(0.42 * var(--cw-sm));
+}
+.stack .group:nth-child(2) small,
+.single small,
+.duel .won small {
+  color: var(--felt-accent);
+}
+.stack .group:first-child .pcard__index {
+  left: calc(var(--w) * 0.035);
+  top: calc(var(--w) * 0.055);
+  width: calc(var(--w) * 0.216);
+}
+.stack .group:first-child .pcard__rank {
+  font-size: calc(var(--w) * 0.245);
+}
+.stack .group:first-child .pcard__rank.is-ten {
+  font-size: calc(var(--w) * 0.212);
+}
+.stack .group:first-child .pcard__suit {
+  width: calc(var(--w) * 0.155);
+  height: calc(var(--w) * 0.155);
+  margin: calc(var(--w) * 0.015) 0 0;
+}
+.stack .group:first-child .pcard__jindex {
+  left: calc(var(--w) * 0.045);
+  font-size: calc(var(--w) * 0.17);
+}
+/* 两边各留出相同的牌位，后扣的一方入场时，第一手不挪动。 */
+.trick.duel {
+  --cw-sm: min(23vw, 14dvh, 132px, 33vw / var(--span));
+  --row: calc(var(--cw-sm) * var(--span));
+  grid-template-columns: repeat(2, var(--row));
+  column-gap: min(20vw, 180px);
+}
+.duel .self {
+  grid-column: 2;
+}
+.duel .rival {
+  grid-column: 1;
+}
+.duel .backs .pcard + .pcard {
+  margin-left: calc(-0.54 * var(--cw-sm));
+}
+.duel .backs {
+  animation: set-down 0.25s var(--ease-out) both;
+}
+.duel .won .pcard {
+  box-shadow:
+    0 0 0 2px #ffdf92,
+    0 0 21px #ffcd5652;
+}
+.board[data-stage='开拍'] .duel .backs {
+  animation: turn-over 0.32s ease-in both;
+}
+.board .duel .cardrow > .pcard {
+  animation: turn-up 0.32s ease-out both;
+  animation-delay: 0s !important;
+}
+@keyframes set-down {
+  from {
+    transform: translateY(-12px) scale(1.12);
+    opacity: 0.3;
+  }
+}
+@keyframes turn-over {
+  to {
+    transform: perspective(640px) rotateY(90deg);
+  }
+}
+@keyframes turn-up {
+  from {
+    transform: perspective(640px) rotateY(-90deg);
+  }
+}
+
+.flourish {
+  position: absolute;
+  z-index: 3;
+  top: calc(50% - var(--caption) / 2);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  font-size: min(24vw, 15dvh, 145px);
+  white-space: nowrap;
+}
+.flourish strong {
+  position: relative;
+  font:
+    italic 1000 1em/1.2 Georgia,
+    var(--font-display);
+  color: #6b3012;
+  -webkit-text-stroke: 0.055em #703413;
+  text-shadow:
+    0 0.06em 0 #4f2411,
+    0 0.08em 0.14em #151404b0;
+  animation: stamp 0.95s both;
+}
+.flourish strong::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  background: linear-gradient(
+    168deg,
+    #ffefa6 18%,
+    #fffde1 37%,
+    #ffd16f 52%,
+    #ee8e24 78%,
+    #ffde79 90%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-stroke: 0.016em #fff0ae;
+  text-shadow: none;
+}
+.tick::before,
+.tick::after {
+  content: '';
+  width: 1.18em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  position: absolute;
+  background: radial-gradient(circle, #12362f 34%, #172c22aa 68%, transparent 70%);
+  border: 2px solid #dfb65c;
+  box-shadow:
+    0 0 16px #ffdb7544,
+    inset 0 0 10px #ffdd7744;
+  z-index: -1;
+}
+.tick::after {
+  width: 1.29em;
+  background: none;
+  border: 2px solid transparent;
+  border-block-color: #ffdb81;
+  animation: orbit 1s linear;
+}
+.tick strong {
+  font-family: Arial, sans-serif;
+  top: -0.025em;
+  left: -0.025em;
+}
+.open,
+.victory {
+  font-size: min(14vw, 10dvh, 98px);
+  transform: translate(-50%, -50%) rotate(-6deg);
+}
+.open strong {
+  animation-duration: 0.33s;
+}
+.victory {
+  top: 55%;
+  animation: flash-out 1s ease-in both;
+}
+@keyframes flash-out {
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.victory::before,
+.open::before {
+  content: '';
+  position: absolute;
+  width: 148%;
+  height: 98%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #642010ef 18%,
+    #a43411 52%,
+    #672310ec 81%,
+    transparent
+  );
+  clip-path: polygon(
+    0 16%,
+    20% 11%,
+    8% 2%,
+    95% 6%,
+    85% 16%,
+    100% 12%,
+    92% 54%,
+    100% 80%,
+    71% 90%,
+    94% 94%,
+    0 99%,
+    11% 69%
+  );
+  animation: sweep 0.28s ease-out both;
+}
+.victory::after {
+  content: '';
+  position: absolute;
+  width: 120%;
+  height: 3px;
+  bottom: 0;
+  background: linear-gradient(90deg, transparent, #ffe6a2, #fff, transparent);
+  filter: drop-shadow(0 0 6px orange);
+  animation: sweep 0.4s ease-out both;
+}
+@keyframes sweep {
+  from {
+    transform: scaleX(0.1);
+    opacity: 0;
+  }
+}
+@keyframes orbit {
+  to {
+    transform: rotate(180deg);
+  }
+}
+@keyframes stamp {
+  0% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+  14% {
+    transform: scale(0.94);
+    opacity: 1;
+  }
+  24%,
+  85% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .trick,
+  .trick.duel {
+    --cw-sm: min(13dvh, 15vw);
+    --caption: 18px;
+    min-height: 0;
+  }
+  .trick small {
+    font-size: 12px;
+  }
+  .trick.duel {
+    column-gap: 17dvh;
+  }
+  .trick.stack {
+    min-height: calc(var(--ch) * 1.25);
+  }
+  .stack .group:first-child small {
+    right: calc(100% + var(--offset) + var(--cw-sm) * 0.2);
+    margin: 0;
+  }
+  .stack .group:nth-child(2) small {
+    left: calc(100% + var(--offset) + var(--cw-sm) * 0.2);
+    margin: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stack .cardrow {
+    transition: none;
+  }
+  .board .duel .cardrow > .pcard,
+  .board[data-stage] .duel .backs,
+  .duel .backs,
+  .flourish,
+  .flourish strong,
+  .flourish::before,
+  .flourish::after {
+    animation: none;
+  }
+}

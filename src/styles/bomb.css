@@ -1,0 +1,162 @@
+.burst {
+  --force: 1;
+  font-size: min(8.5vw, 6dvh, 54px);
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transform: scale(var(--force));
+}
+.burst--four {
+  --force: 1.06;
+}
+.burst--rocket,
+.burst--ultimate {
+  --force: 1.15;
+}
+.burst > * {
+  position: absolute;
+}
+.burst-bomb {
+  width: 3.1em;
+  filter: drop-shadow(0 0.14em 0.08em #120f1e80);
+  animation: toss 0.46s ease-in both;
+}
+.burst .fuse {
+  filter: drop-shadow(0 0 5px #ff7313);
+}
+.burst-wave {
+  width: 9em;
+  height: 9em;
+  background: radial-gradient(
+    circle,
+    #ffd94c00 30%,
+    #ff702452 49%,
+    #ffde77 62%,
+    #fff3bd 65%,
+    #ff761a33 68%,
+    transparent 70%
+  );
+  animation: shock 0.54s 0.42s ease-out both;
+}
+.burst i {
+  width: 0.12em;
+  height: 0.62em;
+  border-radius: 100%;
+  background: #ffeb75;
+  box-shadow: 0 0 0.18em #ff6b00;
+  animation: spark 0.64s 0.43s cubic-bezier(0.12, 0.69, 0.25, 1) both;
+}
+.burst i:nth-of-type(3n) {
+  background: #ff863d;
+  height: 0.32em;
+}
+.burst i:nth-of-type(4n) {
+  background: #fffbe0;
+  height: 0.15em;
+}
+.burst-fire {
+  width: 8.5em;
+  filter: drop-shadow(0 0.11em 0.11em #4f180c88);
+  animation: detonate 0.62s 0.42s both;
+}
+.burst b {
+  font: italic 900 1.58em/1.3 var(--font-display);
+  white-space: nowrap;
+  color: #501609;
+  -webkit-text-stroke: 0.14em #501609;
+  text-shadow:
+    0 0.1em #ae3719,
+    0 0.13em 0.12em #37180e;
+  animation: detonate 0.68s 0.46s both;
+}
+.burst b::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#fff 25%, #fff6b9 48%, #ffaf2e 79%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 0.02em #fff4c8;
+  text-shadow: none;
+}
+@keyframes toss {
+  0% {
+    transform: translate(-125%, -75%) scale(0.42) rotate(-145deg);
+    opacity: 0;
+  }
+  28% {
+    opacity: 1;
+    transform: translate(-55%, -100%) scale(0.8) rotate(-82deg);
+  }
+  76% {
+    transform: translate(0, 0) scale(1) rotate(6deg);
+  }
+  88% {
+    transform: translate(0, -10%) scale(1.08) rotate(-4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.64);
+    opacity: 0;
+  }
+}
+@keyframes shock {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.94;
+  }
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+@keyframes spark {
+  0% {
+    transform: rotate(var(--a)) translateY(-0.4em);
+    opacity: 0;
+  }
+  16%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes detonate {
+  0% {
+    transform: scale(0.25) rotate(4deg);
+    opacity: 0;
+  }
+  19% {
+    transform: scale(1.12) rotate(-9deg);
+    opacity: 1;
+  }
+  36%,
+  72% {
+    transform: scale(1) rotate(-6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.07) rotate(-5deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .burst svg,
+  .burst i,
+  .burst-wave {
+    display: none;
+  }
+  .burst b {
+    animation: none;
+  }
+}

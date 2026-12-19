@@ -1,0 +1,341 @@
+import { useState, useEffect } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Bot, UsersRound, History, Copy, ChevronLeft, Check, UserRound } from 'lucide-react';
+import { createDeck } from './core/cards';
+import { PlayingCard } from './components/PlayingCard';
+import { Board, Tools, Modal } from './Board';
+import { sum, victor, type View, type State } from './rules';
+import { makeTable } from './game';
+import { useRoom } from './lib/online';
+import { normalizeRoomCode, cleanPlayerName } from './protocol';
+import './styles/tokens.css';
+import './styles/base.css';
+import './styles/components.css';
+import './styles/app.css';
+import './styles/trick.css';
+
+type Result = { id: string; opponent: string; mode: string; mine: number; theirs: number };
+function read<T>(key: string, fallback: T): T {
+  try {
+    return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function record(id: string, v: View, opponent: string, mode: string) {
+  if (!v.over) return;
+  const results = read<Result[]>('qw.results', []);
+  if (results.some((r) => r.id === id)) return;
+  results.unshift({ id, opponent, mode, mine: sum(v.won[v.me]), theirs: sum(v.won[1 - v.me]) });
+  localStorage.setItem('qw.results', JSON.stringify(results.slice(0, 50)));
+}
+type Save = { state: State; round: number; id: string };
+const saveKey = 'qw.save.1';
+function Local({ name, back }: { name: string; back: () => void }) {
+  const names = [name, '小亭'];
+  function open(saved?: Save) {
+    const resume = saved && !saved.state.over;
+    const table = makeTable(
+      names,
+      false,
+      saved?.state.over ? victor(saved.state) : undefined,
+      resume ? saved.state : undefined,
+    );
+    return {
+      table,
+      id: resume ? saved.id : String(Date.now()),
+      round: resume ? saved.round : (saved?.round ?? 0) + 1,
+    };
+  }
+  const [{ table, id, round }, setGame] = useState(() =>
+    open(read<Save | undefined>(saveKey, undefined)),
+  );
+  const [, render] = useState(0);
+  useEffect(() => {
+    function update() {
+      localStorage.setItem(saveKey, JSON.stringify({ state: table.state, id, round }));
+      record(id, table.view(0), names[1], '人机');
+      render((n) => n + 1);
+    }
+    update();
+    const off = table.subscribe(update);
+    table.start();
+    return () => {
+      off();
+      table.dispose();
+    };
+  }, [table]);
+  return (
+    <Board
+      key={id}
+      v={table.view(0)}
+      round={round}
+      names={names}
+      leave={back}
+      act={(a) => table.act(0, a)}
+      again={() => setGame(open({ state: table.state, id, round }))}
+    />
+  );
+}
+
+function Online({ name, code, exit }: { name: string; code: string; exit: (s: string) => void }) {
+  const { room, connected, send, notice } = useRoom(code, name, exit);
+  const [copied, setCopied] = useState(false);
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    if (!room?.waitUntil) return;
+    tick(Date.now());
+    const t = setInterval(() => tick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [room?.waitUntil]);
+  useEffect(() => {
+    if (room?.game)
+      record(room.id + '-' + room.round, room.game, room.names[1 - room.seat], '好友');
+  }, [room]);
+  function leave() {
+    if (!connected) {
+      exit('房间暂时保留，可尝试回到房间');
+      return;
+    }
+    send({ t: 'leave' });
+  }
+  if (!room)
+    return (
+      <main className="table center">
+        <p>正在连接牌桌…</p>
+        <button className="btn btn--felt btn--lg" onClick={() => exit('')}>
+          返回大厅
+        </button>
+      </main>
+    );
+  const { seat, game, names, ready, online, round } = room;
+  const secs = Math.max(0, Math.ceil((room.waitUntil - now) / 1000));
+  const link = location.origin + location.pathname + '?room=' + room.code;
+  const confirm = () => send({ t: 'ready', round });
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt('复制邀请链接', link);
+    }
+  }
+  return (
+    <>
+      {game ? (
+        <Board
+          key={round}
+          v={game}
+          names={names}
+          round={round}
+          online
+          ready={ready[seat]}
+          act={(action) => send({ t: 'act', round, step: game.step, action })}
+          again={confirm}
+          leave={leave}
+        />
+      ) : (
+        <main className="table center waiting">
+          <nav>
+            <button className="iconbtn" onClick={leave} aria-label="退出房间">
+              <ChevronLeft />
+            </button>
+            好友对战
+            <div className="fill" />
+            <Tools />
+          </nav>
+          <div className="roomInfo">
+            <span>房 间 号</span>
+            <h1>{room.code}</h1>
+            <button className="btn btn--felt btn--md" onClick={copy}>
+              {copied ? <Check /> : <Copy size={17} />}
+              {copied ? '已复制' : '复制邀请链接'}
+            </button>
+          </div>
+          <div className="seats">
+            {[0, 1].map((i) => (
+              <div key={i}>
+                <span className="avatar">
+                  <UserRound />
+                </span>
+                <b>{names[i] || '等待好友'}</b>
+                <small>
+                  {!names[i]
+                    ? '尚未入座'
+                    : !online[i]
+                      ? '暂时离线'
+                      : ready[i]
+                        ? '已准备'
+                        : '未准备'}
+                </small>
+              </div>
+            ))}
+          </div>
+          <button
+            className="btn btn--lg btn--felt-primary"
+            disabled={ready[seat]}
+            onClick={confirm}
+          >
+            {ready[seat] ? '等待好友准备' : '准备好了'}
+          </button>
+        </main>
+      )}
+      {notice && (
+        <div className="toast" key={notice}>
+          {notice}
+        </div>
+      )}
+      {(!connected || !!room.waitUntil) && (
+        <Modal title={!connected ? '正在重连…' : '好友已离线'}>
+          <p>
+            {!connected
+              ? '恢复连接后将回到原座位。'
+              : secs
+                ? '已暂停，等待好友回来 · ' + secs + ' 秒'
+                : '好友暂未返回，可结束本局，不计胜负。'}
+          </p>
+          {!connected ? (
+            <button className="btn btn--secondary btn--md" onClick={leave}>
+              先回大厅
+            </button>
+          ) : (
+            !secs && (
+              <button className="btn btn--secondary btn--md" onClick={() => send({ t: 'cancel' })}>
+                结束对局
+              </button>
+            )
+          )}
+        </Modal>
+      )}
+    </>
+  );
+}
+
+const fan = [5, 53, 16, 26, 40].map((i) => createDeck()[i]);
+function Home({
+  enter,
+  note,
+  invite,
+}: {
+  enter: (mode: string) => void;
+  note: string;
+  invite: string;
+}) {
+  const [panel, setPanel] = useState(invite ? 'friend' : '');
+  const [code, setCode] = useState(invite);
+  const [name, setName] = useState(localStorage.getItem('qw.name') || '清风');
+  const results = read<Result[]>('qw.results', []);
+  const save = read<Save | undefined>(saveKey, undefined);
+  const room = localStorage.getItem('qw.room');
+  function go(mode: string) {
+    localStorage.setItem('qw.name', cleanPlayerName(name) || '清风');
+    history.replaceState({}, '', location.pathname);
+    enter(mode);
+  }
+  return (
+    <main className="table home">
+      <nav>
+        <button className="iconbtn" aria-label="我的战绩" onClick={() => setPanel('stats')}>
+          <History />
+        </button>
+        <div className="fill" />
+        <Tools />
+      </nav>
+      <div className="intro">
+        <div className="eyebrow">双 人 牌 局</div>
+        <h1>七王五二三</h1>
+        <div className="fan" aria-hidden>
+          {fan.map((c, i) => (
+            <div key={i} style={{ transform: 'rotate(' + (i - 2) * 13 + 'deg)' }}>
+              <PlayingCard card={c} w="var(--hero)" />
+            </div>
+          ))}
+        </div>
+        <div className="modes">
+          <button className="btn btn--felt-primary" onClick={() => go('local')}>
+            <Bot />
+            {save && !save.state.over ? '继续练习' : '人机练习'}
+          </button>
+          <button className="btn btn--felt" onClick={() => setPanel('friend')}>
+            <UsersRound />
+            好友对战
+          </button>
+        </div>
+        {room && (
+          <button className="return" onClick={() => go(room)}>
+            回到房间 · {room}
+          </button>
+        )}
+      </div>
+      {note && <div className="toast">{note}</div>}
+      {panel === 'friend' && (
+        <Modal title="好友对战" close={() => setPanel('')}>
+          <label>
+            我的昵称
+            <input
+              maxLength={12}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="输入昵称"
+            />
+          </label>
+          <label>
+            房间号
+            <input
+              placeholder="输入 4 位房间号"
+              autoCapitalize="characters"
+              autoComplete="off"
+              value={code}
+              onChange={(e) => setCode(normalizeRoomCode(e.target.value))}
+            />
+          </label>
+          <div className="actions">
+            <button className="btn btn--secondary btn--md" onClick={() => go('')}>
+              创建房间
+            </button>
+            <button
+              className="btn btn--primary btn--md"
+              disabled={code.length !== 4}
+              onClick={() => go(code)}
+            >
+              加入房间
+            </button>
+          </div>
+        </Modal>
+      )}
+      {panel === 'stats' && (
+        <Modal title="最近战绩" close={() => setPanel('')}>
+          {!results.length && <p>打完一局后，比分会保存在这台设备上。</p>}
+          {results.map((r) => (
+            <div key={r.id} className="scoreline">
+              <strong>
+                {r.mode} · {r.opponent}
+              </strong>
+              <b>
+                {r.mine} : {r.theirs}　
+                {r.mine === r.theirs ? '平' : r.mine > r.theirs ? '胜' : '负'}
+              </b>
+            </div>
+          ))}
+        </Modal>
+      )}
+    </main>
+  );
+}
+function App() {
+  const invite = normalizeRoomCode(new URLSearchParams(location.search).get('room') || '');
+  const [mode, setMode] = useState<string | null>(() =>
+    invite ? null : localStorage.getItem('qw.room'),
+  );
+  const [note, setNote] = useState('');
+  function exit(s = '') {
+    setNote(s);
+    setMode(null);
+  }
+  const name = localStorage.getItem('qw.name') || '清风';
+  if (mode === null) return <Home enter={setMode} note={note} invite={invite} />;
+  if (mode === 'local') return <Local name={name} back={() => exit()} />;
+  return <Online name={name} code={mode} exit={exit} />;
+}
+createRoot(document.getElementById('root')!).render(<App />);

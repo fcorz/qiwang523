@@ -1,0 +1,9 @@
+upstream/
+build/
+dist/
+node_modules/
+.DS_Store
+test-results/
+.env
+.env.*
+*.local
