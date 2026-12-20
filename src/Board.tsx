@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { Hand } from './components/Hand';
 import { Trick } from './components/Trick';
-import { useShowdown } from './lib/useShowdown';
+import { introMs, useShowdown } from './lib/useShowdown';
 import { PlayingCard } from './components/PlayingCard';
 import { cardLabel, type Card } from './core/cards';
 import {
@@ -221,6 +221,26 @@ type Props = {
   leave: () => void;
 };
 const words = (cards: Card[]) => cards.map(cardLabel).join(' ');
+function FinalDuel() {
+  return (
+    <div className="finalDuel" role="status" style={{ animationDuration: introMs + 'ms' }}>
+      <div className="finalFan" aria-hidden="true">
+        {[-32, -16, 0, 16, 32].map((angle) => (
+          <PlayingCard
+            key={angle}
+            faceDown
+            w="min(16vw, 17dvh, 105px)"
+            style={{ transform: 'rotate(' + angle + 'deg)', zIndex: 32 - Math.abs(angle) }}
+          />
+        ))}
+      </div>
+      <div className="flourish">
+        <strong data-text="终极对决">终极对决</strong>
+      </div>
+      <span>闷牌开始</span>
+    </div>
+  );
+}
 export function ResultBadge({ diff }: { diff: number }) {
   const Icon = diff > 0 ? Crown : diff < 0 ? Frown : Equal;
   return (
@@ -285,6 +305,7 @@ function RecordList({ v, names }: { v: View; names: string[] }) {
 }
 export function Board({ v: live, names, online, round, ready, act, again, leave }: Props) {
   const { v, stage, covered } = useShowdown(live);
+  const entering = stage === 'settling' || stage === 'intro';
   const [selection, select] = useState({ step: -1, ids: new Set<number>() });
   const [hint, setHint] = useState('');
   const [popup, pop] = useState('');
@@ -415,7 +436,7 @@ export function Board({ v: live, names, online, round, ready, act, again, leave 
           <button className="tally" onClick={() => pop('log')}>
             {covered
               ? '双方各扣 ' + v.facedown + ' 张'
-              : stage
+              : stage && !entering
                 ? '闷牌 · 第 ' + v.log.filter((r) => r.blind).length + ' 回合'
                 : showLast
                   ? '上回合 · ' + note
@@ -488,6 +509,7 @@ export function Board({ v: live, names, online, round, ready, act, again, leave 
           }}
         />
       </div>
+      {stage === 'intro' && <FinalDuel />}
       {popup === 'log' && (
         <Modal title="牌局记录" close={() => pop('')}>
           <RecordList v={v} names={names} />

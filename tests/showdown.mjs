@@ -106,6 +106,21 @@ try {
     if (width === 568 || width === 320 || width === 768) await shot('stack-' + width);
   }
   await p.setViewportSize(size);
+  if (!process.env.DEMO) {
+    state.deck = [card(0, 2), card(1, 3)];
+    await enter();
+    await press('不要');
+    await p.getByText('终极对决').waitFor();
+    assert.equal(await p.locator('.controls button:enabled').count(), 0);
+    await p.waitForTimeout(620);
+    await shot('final-duel');
+    await p.getByText('终极对决').waitFor({ state: 'detached' });
+    await p.getByText(/请跟 .* 张/).waitFor();
+    await p.reload();
+    await press('继续练习');
+    await p.getByText(/请跟 .* 张/).waitFor();
+    assert.equal(await p.locator('.finalDuel').count(), 0);
+  }
   state.hands[0] = state.hands[0].slice(0, 2);
   state.hands[1] = [];
   state.plays = [{ seat: 1, cards: [card(24, 13, 'H'), card(37, 13, 'D')] }];

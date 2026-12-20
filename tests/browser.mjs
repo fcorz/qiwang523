@@ -54,11 +54,41 @@ try {
   await press(p, '返回');
   await press(p, '返回大厅');
   await press(p, '好友对战');
+  await p.getByLabel('房间号').fill('0023');
   await press(p, '创建房间');
   const code = await p.locator('.roomInfo h1').innerText();
+  assert.equal(code, '0023');
+  assert.equal(new URL(p.url()).search, '?room=0023');
+  // 截取实际传给剪贴板的内容，不覆盖本机剪贴板。
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copied = text;
+        },
+      },
+    });
+  });
+  await press(p, '复制邀请链接');
+  const invite = await p.evaluate(() => window.copied);
+  assert.equal(invite, p.url());
+  await p.reload();
+  await p.locator('.roomInfo h1').waitFor();
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    document.addEventListener('copy', (event) => {
+      event.preventDefault();
+      const field = document.activeElement;
+      window.copied = field.value.slice(field.selectionStart, field.selectionEnd);
+    });
+  });
+  await press(p, '复制邀请链接');
+  assert.equal(await p.evaluate(() => window.copied), invite);
   const q = await page(1024, 768);
-  await q.goto(url + '/?room=' + code);
+  await q.goto(invite);
+  assert.equal(await q.getByLabel('房间号').inputValue(), code);
   await press(q, '加入房间');
+  assert.equal(await q.locator('.roomInfo h1').innerText(), code);
   await press(p, '准备好了');
   await press(q, '准备好了');
   for (const device of [p, q]) await device.locator('.hand__card').first().waitFor();
@@ -75,6 +105,7 @@ try {
   await capture(p, 'friends');
   // Only use public controls, including during hidden play. Wait for both clients after each move.
   let checkedHidden = false;
+  const intros = [p, q].map((device) => device.locator('.finalDuel').waitFor({ timeout: 90000 }));
   for (let n = 0; n < 130; n++) {
     const available = '.controls button:enabled';
     await Promise.race([
@@ -99,6 +130,7 @@ try {
       await device.locator('.board[data-step="' + (step + 1) + '"]').waitFor();
   }
   assert.ok(checkedHidden);
+  await Promise.all(intros);
   for (const device of [p, q]) {
     await device.getByRole('dialog').waitFor();
     const totals = await device.locator('.scoreline b').allTextContents();
@@ -109,6 +141,12 @@ try {
     await press(device, '再来一局');
   }
   for (const device of [p, q]) await device.getByText('第 2 局').waitFor();
+  await press(p, '返回');
+  await press(p, '返回大厅');
+  for (const device of [p, q]) {
+    await device.locator('.home').waitFor();
+    assert.equal(new URL(device.url()).search, '');
+  }
   assert.deepEqual(errors, []);
   console.log('Browser smoke passed');
 } finally {

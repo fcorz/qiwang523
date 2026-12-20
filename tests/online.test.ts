@@ -14,7 +14,7 @@ class Peer {
   room!: RoomView;
   errors: string[] = [];
   closed = '';
-  async join(port: number, code = '', restore = false) {
+  async join(port: number, code = '', restore = false, create?: boolean) {
     this.ws = new WebSocket('ws://127.0.0.1:' + port + '/ws');
     this.ws.on('message', (data) => {
       const m = JSON.parse(data.toString()) as ServerMessage;
@@ -31,7 +31,7 @@ class Peer {
       else this.closed = m.message;
     });
     await new Promise<void>((resolve) => this.ws.once('open', () => resolve()));
-    this.send({ t: 'join', token: this.token, code, restore, name: 'test' });
+    this.send({ t: 'join', token: this.token, code, restore, create, name: 'test' });
     await until(() => !!this.room || !!this.closed);
   }
   send(msg: ClientMessage) {
@@ -45,6 +45,30 @@ async function until(done: () => boolean) {
   }
   assert.fail('等待牌局更新超时');
 }
+
+test('自选房间号保留前导零，重号不占座，过期邀请不会创建房间', async (t) => {
+  const app = startServer({ host: '127.0.0.1', port: 0 });
+  t.after(() => app.close());
+  const port = await app.ready;
+  const host = new Peer(),
+    friend = new Peer(),
+    duplicate = new Peer();
+  await host.join(port, '0012', false, true);
+  assert.equal(host.room.code, '0012');
+  await duplicate.join(port, '0012', false, true);
+  assert.match(duplicate.closed, /已被使用/);
+  await friend.join(port, '0012', false, false);
+  assert.equal(friend.room.id, host.room.id);
+  const invalid = new Peer();
+  await invalid.join(port, '12', false, true);
+  assert.match(invalid.closed, /4 位/);
+  host.send({ t: 'leave' });
+  await until(() => !!friend.closed);
+  const expired = new Peer();
+  await expired.join(port, '0012', false, false);
+  assert.match(expired.closed, /不存在/);
+  assert.equal(app.hub.stats().rooms, 0);
+});
 
 test('双端联机完整对局、暗牌断线回座、重复提交、再来一局与超时解散', async (t) => {
   const app = startServer({ host: '127.0.0.1', port: 0, config: { seatGraceMs: 80 } });

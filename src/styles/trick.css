@@ -305,7 +305,119 @@
     margin: 0;
   }
 }
+.finalDuel {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  font-size: min(17vw, 18dvh, 112px);
+  background: radial-gradient(ellipse at center, #634918ec, #102920ed 38%, #011714c9 75%);
+  animation: duel-fade ease both;
+}
+.finalDuel::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 10em;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(#ffd57824 0deg, transparent 6deg 15deg);
+  mask-image: radial-gradient(#000 12%, transparent 67%);
+  transform: translate(-50%, -50%);
+  animation: duel-rays 2s ease-out both;
+}
+.finalFan {
+  display: grid;
+  isolation: isolate;
+  margin-bottom: -0.22em;
+}
+.finalFan .pcard {
+  grid-area: 1/1;
+  transform-origin: center 145%;
+  background: #ffde93;
+  box-shadow: 0 0 0.14em #371502a6;
+  animation: duel-fan 0.42s var(--ease-out) both;
+}
+.finalDuel .flourish {
+  position: relative;
+  inset: auto;
+  font-size: inherit;
+  transform: rotate(-5deg);
+}
+.finalDuel .flourish::before {
+  content: '';
+  position: absolute;
+  width: 145%;
+  height: 0.98em;
+  background: linear-gradient(90deg, transparent, #7b2111 18%, #ad3d16, #7b2111 82%, transparent);
+  border-block: 2px solid;
+  border-image: linear-gradient(90deg, transparent, #ffe492, white, #ffe492, transparent) 1;
+  animation: sweep 0.32s ease-out both;
+}
+.finalDuel strong {
+  animation: duel-stamp 0.32s 0.12s both;
+}
+.finalDuel > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  color: #ffe4a0;
+  font: 700 0.31em var(--font-display);
+  letter-spacing: 0.36em;
+  margin-top: 0.88em;
+  animation: sweep 0.3s 0.27s both;
+}
+.finalDuel > span::before,
+.finalDuel > span::after {
+  content: '';
+  width: 2.7em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+.finalDuel > span::after {
+  transform: rotate(180deg);
+}
+@keyframes duel-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  83% {
+    opacity: 1;
+  }
+}
+@keyframes duel-rays {
+  from {
+    transform: translate(-50%, -50%) rotate(-24deg) scale(0.6);
+  }
+}
+@keyframes duel-fan {
+  from {
+    transform: translateY(50%) rotate(0);
+  }
+}
+@keyframes duel-stamp {
+  from {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(0.94);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .finalDuel,
+  .finalDuel::before,
+  .finalDuel .flourish::before,
+  .finalDuel strong,
+  .finalDuel > span,
+  .finalFan .pcard {
+    animation: none;
+  }
   .stack .cardrow {
     transition: none;
   }

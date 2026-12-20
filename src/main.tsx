@@ -6,8 +6,8 @@ import { PlayingCard } from './components/PlayingCard';
 import { Board, Tools, Modal, ResultBadge } from './Board';
 import { sum, victor, type View, type State } from './rules';
 import { makeTable } from './game';
-import { useRoom } from './lib/online';
-import { normalizeRoomCode, cleanPlayerName } from './protocol';
+import { roomUrl, useRoom, type RoomRequest } from './lib/online';
+import { normalizeRoomCode, cleanPlayerName, ROOM_CODE_LENGTH } from './protocol';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';
@@ -78,8 +78,35 @@ function Local({ name, back }: { name: string; back: () => void }) {
   );
 }
 
-function Online({ name, code, exit }: { name: string; code: string; exit: (s: string) => void }) {
-  const { room, connected, send, notice } = useRoom(code, name, exit);
+// HTTP 试玩地址和部分内置浏览器没有 Clipboard API。
+function copySelectedLink(link: string) {
+  const field = document.createElement('textarea');
+  field.value = link;
+  field.readOnly = true;
+  field.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.append(field);
+  try {
+    field.focus();
+    field.select();
+    field.setSelectionRange(0, link.length);
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    field.remove();
+  }
+}
+
+function Online({
+  name,
+  request,
+  exit,
+}: {
+  name: string;
+  request: RoomRequest;
+  exit: (s: string) => void;
+}) {
+  const { room, connected, send, notice } = useRoom(request, name, exit);
   const [copied, setCopied] = useState(false);
   const [now, tick] = useState(Date.now);
   useEffect(() => {
@@ -110,16 +137,19 @@ function Online({ name, code, exit }: { name: string; code: string; exit: (s: st
     );
   const { seat, game, names, ready, online, round } = room;
   const secs = Math.max(0, Math.ceil((room.waitUntil - now) / 1000));
-  const link = location.origin + location.pathname + '?room=' + room.code;
+  const link = roomUrl(room.code);
   const confirm = () => send({ t: 'ready', round });
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     } catch {
-      window.prompt('复制邀请链接', link);
+      if (!copySelectedLink(link)) {
+        window.prompt('请复制完整邀请链接', link);
+        return;
+      }
     }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }
   return (
     <>
@@ -213,12 +243,13 @@ function Online({ name, code, exit }: { name: string; code: string; exit: (s: st
 }
 
 const fan = [5, 53, 16, 26, 40].map((i) => createDeck()[i]);
+type Mode = 'local' | RoomRequest;
 function Home({
   enter,
   note,
   invite,
 }: {
-  enter: (mode: string) => void;
+  enter: (mode: Mode) => void;
   note: string;
   invite: string;
 }) {
@@ -228,9 +259,9 @@ function Home({
   const results = read<Result[]>('qw.results', []);
   const save = read<Save | undefined>(saveKey, undefined);
   const room = localStorage.getItem('qw.room');
-  function go(mode: string) {
+  function go(mode: Mode) {
     localStorage.setItem('qw.name', cleanPlayerName(name) || '清风');
-    history.replaceState({}, '', location.pathname);
+    if (mode === 'local') history.replaceState(null, '', roomUrl(''));
     enter(mode);
   }
   return (
@@ -263,7 +294,7 @@ function Home({
           </button>
         </div>
         {room && (
-          <button className="return" onClick={() => go(room)}>
+          <button className="return" onClick={() => go({ code: room })}>
             回到房间 · {room}
           </button>
         )}
@@ -283,7 +314,7 @@ function Home({
           <label>
             房间号
             <input
-              placeholder="输入 4 位房间号"
+              placeholder="4 位数字或字母，留空随机建房"
               autoCapitalize="characters"
               autoComplete="off"
               value={code}
@@ -291,13 +322,17 @@ function Home({
             />
           </label>
           <div className="actions">
-            <button className="btn btn--secondary btn--md" onClick={() => go('')}>
+            <button
+              className="btn btn--secondary btn--md"
+              disabled={!!code && code.length !== ROOM_CODE_LENGTH}
+              onClick={() => go({ code, create: true })}
+            >
               创建房间
             </button>
             <button
               className="btn btn--primary btn--md"
-              disabled={code.length !== 4}
-              onClick={() => go(code)}
+              disabled={code.length !== ROOM_CODE_LENGTH}
+              onClick={() => go({ code })}
             >
               加入房间
             </button>
@@ -332,17 +367,19 @@ function Home({
 }
 function App() {
   const invite = normalizeRoomCode(new URLSearchParams(location.search).get('room') || '');
-  const [mode, setMode] = useState<string | null>(() =>
-    invite ? null : localStorage.getItem('qw.room'),
-  );
+  const [mode, setMode] = useState<Mode | null>(() => {
+    const code = localStorage.getItem('qw.room');
+    return code && (!invite || invite === code) ? { code } : null;
+  });
   const [note, setNote] = useState('');
   function exit(s = '') {
+    history.replaceState(null, '', roomUrl(''));
     setNote(s);
     setMode(null);
   }
   const name = localStorage.getItem('qw.name') || '清风';
   if (mode === null) return <Home enter={setMode} note={note} invite={invite} />;
   if (mode === 'local') return <Local name={name} back={() => exit()} />;
-  return <Online name={name} code={mode} exit={exit} />;
+  return <Online name={name} request={mode} exit={exit} />;
 }
 createRoot(document.getElementById('root')!).render(<App />);

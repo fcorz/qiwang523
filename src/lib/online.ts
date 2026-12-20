@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ClientMessage, RoomView, ServerMessage } from '../protocol';
 
-export function useRoom(code: string, name: string, exit: (s: string) => void) {
+export type RoomRequest = { code: string; create?: boolean };
+
+export function roomUrl(code: string) {
+  const url = new URL(location.pathname, location.origin);
+  if (code) url.searchParams.set('room', code);
+  return url.href;
+}
+
+export function useRoom(
+  { code, create = false }: RoomRequest,
+  name: string,
+  exit: (s: string) => void,
+) {
   const [room, setRoom] = useState<RoomView>();
   const [connected, setConnected] = useState(false);
   const [notice, setNotice] = useState('');
@@ -22,14 +34,15 @@ export function useRoom(code: string, name: string, exit: (s: string) => void) {
     let stopped = false,
       retry: number,
       current = code,
-      restore = !!code && localStorage.getItem(key) === code;
+      restore = !create && !!code && localStorage.getItem(key) === code;
     function connect() {
       const ws = new WebSocket(
         (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws',
       );
       socket.current = ws;
       ws.onopen = () => {
-        if (socket.current === ws) send({ t: 'join', code: current, name, token, restore });
+        if (socket.current === ws)
+          send({ t: 'join', code: current, name, token, restore, create: create && !restore });
       };
       ws.onmessage = (e) => {
         if (stopped || socket.current !== ws) return;
@@ -41,6 +54,8 @@ export function useRoom(code: string, name: string, exit: (s: string) => void) {
           onExit.current(msg.message);
         } else if (msg.t === 'room') {
           current = msg.room.code;
+          const url = roomUrl(current);
+          if (location.href !== url) history.replaceState(null, '', url);
           restore = true;
           localStorage.setItem(key, current);
           setRoom(msg.room);
@@ -71,6 +86,6 @@ export function useRoom(code: string, name: string, exit: (s: string) => void) {
       window.removeEventListener('online', resume);
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [code, name]);
+  }, [code, create, name]);
   return { room, connected, send, notice };
 }

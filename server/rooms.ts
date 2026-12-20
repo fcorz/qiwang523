@@ -3,6 +3,7 @@ import { makeTable } from '../src/game';
 import { victor } from '../src/rules';
 import {
   cleanPlayerName,
+  normalizeRoomCode,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   type ServerMessage,
@@ -56,14 +57,13 @@ export class Hub {
       }),
     );
   }
-  private create() {
-    let code = '';
-    do {
+  private create(code: string) {
+    while (!code || this.rooms.has(code)) {
       code = Array.from(
         { length: ROOM_CODE_LENGTH },
         () => ROOM_CODE_ALPHABET[randomInt(ROOM_CODE_ALPHABET.length)],
       ).join('');
-    } while (this.rooms.has(code));
+    }
     const r: Room = { id: randomBytes(12).toString('hex'), code, round: 0, seats: [] };
     this.rooms.set(code, r);
     return r;
@@ -86,8 +86,17 @@ export class Hub {
         this.attempts.set(ip, rate);
       }
       if (rate.count >= 15) return close('尝试过于频繁，请稍后再试');
-      if (!m.code && m.restore) return close('房间已失效');
-      const r = m.code ? this.rooms.get(m.code) : this.create();
+      // 旧客户端用空房间号创建随机房。指定房间号时，创建与加入必须分开。
+      const creating = m.create ?? !m.code;
+      if (m.code && (m.code.length !== ROOM_CODE_LENGTH || normalizeRoomCode(m.code) !== m.code))
+        return close('请输入 4 位数字或字母');
+      if ((!m.code && !creating) || (creating && m.restore)) return close('房间已失效');
+      const existing = this.rooms.get(m.code);
+      if (creating && existing && existing.seats[0]?.token !== m.token) {
+        rate.count++;
+        return close('房间号已被使用，请换一个');
+      }
+      const r = existing ?? (creating ? this.create(m.code) : undefined);
       if (!r) {
         rate.count++;
         return close('房间不存在或已结束');
@@ -98,7 +107,7 @@ export class Hub {
           rate.count++;
           return close(m.restore ? '原座位已失效' : '房间已满');
         }
-        if (!m.code) rate.count++;
+        if (creating) rate.count++;
         let name = cleanPlayerName(m.name) || '玩家';
         if (r.seats.some((other) => other.name === name)) name += '②';
         p = { name, token: m.token, ready: false, send: null, leftAt: 0 };

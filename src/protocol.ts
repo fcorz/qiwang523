@@ -40,7 +40,7 @@ export type RoomView = {
   game?: View;
 };
 export type ClientMessage =
-  | { t: 'join'; name: string; code: string; token: string; restore: boolean }
+  | { t: 'join'; name: string; code: string; token: string; restore: boolean; create?: boolean }
   | { t: 'ready'; round: number }
   | { t: 'act'; round: number; step: number; action: Action }
   | { t: 'leave' | 'cancel' | 'sync' };
