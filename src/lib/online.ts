@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ClientMessage, RoomView, ServerMessage } from '../protocol';
+import type { ClientMessage, RoomView, ServerMessage, GiftEvent } from '../protocol';
 
 export type RoomRequest = { code: string; create?: boolean };
 
@@ -15,6 +15,7 @@ export function useRoom(
   exit: (s: string) => void,
 ) {
   const [room, setRoom] = useState<RoomView>();
+  const [gift, setGift] = useState<GiftEvent>();
   const [connected, setConnected] = useState(false);
   const [notice, setNotice] = useState('');
   const socket = useRef<WebSocket | null>(null);
@@ -47,7 +48,9 @@ export function useRoom(
       ws.onmessage = (e) => {
         if (stopped || socket.current !== ws) return;
         const msg = JSON.parse(e.data) as ServerMessage;
-        if (msg.t === 'closed') {
+        if (msg.t === 'gift') {
+          setGift(msg);
+        } else if (msg.t === 'closed') {
           stopped = true;
           if (msg.message !== '已在其他页面回座' && localStorage.getItem(key) === current)
             localStorage.removeItem(key);
@@ -87,5 +90,5 @@ export function useRoom(
       document.removeEventListener('visibilitychange', resume);
     };
   }, [code, create, name]);
-  return { room, connected, send, notice };
+  return { room, connected, send, notice, gift };
 }

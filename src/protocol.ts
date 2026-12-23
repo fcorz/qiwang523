@@ -20,6 +20,18 @@ export function cleanPlayerName(input: unknown): string {
 export const ROOM_CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const ROOM_CODE_LENGTH = 4;
 
+export const gifts = {
+  coffee: '咖啡',
+  melon: '西瓜',
+  apple: '苹果',
+  rose: '玫瑰',
+  egg: '鸡蛋',
+  tomato: '番茄',
+} as const;
+export type Gift = keyof typeof gifts;
+export const giftCooldown = 2000;
+export type GiftEvent = { t: 'gift'; gift: Gift; from: number; round: number };
+
 export function normalizeRoomCode(input: string): string {
   return input
     .toUpperCase()
@@ -40,9 +52,10 @@ export type RoomView = {
   game?: View;
 };
 export type ClientMessage =
+  | { t: 'gift'; gift: Gift; round: number }
   | { t: 'join'; name: string; code: string; token: string; restore: boolean; create?: boolean }
   | { t: 'ready'; round: number }
   | { t: 'act'; round: number; step: number; action: Action }
   | { t: 'leave' | 'cancel' | 'sync' };
 export type ServerMessage =
-  { t: 'room'; room: RoomView } | { t: 'closed' | 'error'; message: string };
+  GiftEvent | { t: 'room'; room: RoomView } | { t: 'closed' | 'error'; message: string };

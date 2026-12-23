@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { Hand } from './components/Hand';
+import { GiftAvatar, type GiftConnection } from './components/GiftAvatar';
 import { Trick } from './components/Trick';
 import { introMs, useShowdown } from './lib/useShowdown';
 import { PlayingCard } from './components/PlayingCard';
@@ -214,6 +215,7 @@ type Props = {
   v: View;
   names: string[];
   online?: boolean;
+  gifts?: GiftConnection;
   round: number;
   ready?: boolean;
   act: (a: Action) => void;
@@ -303,7 +305,8 @@ function RecordList({ v, names }: { v: View; names: string[] }) {
     </>
   );
 }
-export function Board({ v: live, names, online, round, ready, act, again, leave }: Props) {
+export function Board({ v: live, names, online, gifts, round, ready, act, again, leave }: Props) {
+  const self = useRef<HTMLButtonElement>(null);
   const { v, stage, covered } = useShowdown(live);
   const entering = stage === 'settling' || stage === 'intro';
   const [selection, select] = useState({ step: -1, ids: new Set<number>() });
@@ -362,20 +365,37 @@ export function Board({ v: live, names, online, round, ready, act, again, leave 
   }
   function seat(i: number) {
     return (
-      <button
-        className={'player ' + (turn === i && !over && !stage ? 'current' : '')}
-        onClick={() => pop('log')}
-      >
-        <span className="avatar">{i === other && !online ? <Bot /> : <UserRound />}</span>
-        <span>
-          <strong>{names[i]}</strong>
-          <small>{v.counts[i]} 张</small>
-        </span>
-        <b>
-          {sum(v.won[i])}
-          <small> 分</small>
-        </b>
-      </button>
+      <div className={'player ' + (turn === i && !over && !stage ? 'current' : '')}>
+        {i === other ? (
+          <GiftAvatar
+            self={self}
+            name={names[i]}
+            network={gifts}
+            paused={!!stage || !!burst || (over && reveal)}
+          >
+            {online ? <UserRound /> : <Bot />}
+          </GiftAvatar>
+        ) : (
+          <button
+            className="avatar"
+            ref={self}
+            aria-label="查看我的战绩"
+            onClick={() => pop('log')}
+          >
+            <UserRound />
+          </button>
+        )}
+        <button className="playerInfo" onClick={() => pop('log')}>
+          <span>
+            <strong>{names[i]}</strong>
+            <small>{v.counts[i]} 张</small>
+          </span>
+          <b>
+            {sum(v.won[i])}
+            <small> 分</small>
+          </b>
+        </button>
+      </div>
     );
   }
   const plays = showLast ? showLast.plays : v.plays;

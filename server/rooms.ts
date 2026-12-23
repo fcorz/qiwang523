@@ -3,6 +3,8 @@ import { makeTable } from '../src/game';
 import { victor } from '../src/rules';
 import {
   cleanPlayerName,
+  gifts,
+  giftCooldown,
   normalizeRoomCode,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -13,7 +15,14 @@ import {
 export const DEFAULT_CONFIG = { seatGraceMs: 120_000, roomIdleMs: 900_000 };
 export type ServerConfig = typeof DEFAULT_CONFIG;
 type Send = (m: ServerMessage) => void;
-type Player = { name: string; token: string; send: Send | null; ready: boolean; leftAt: number };
+type Player = {
+  name: string;
+  token: string;
+  send: Send | null;
+  ready: boolean;
+  leftAt: number;
+  nextGift?: number;
+};
 type Room = {
   id: string;
   code: string;
@@ -137,6 +146,19 @@ export class Hub {
         if (m.t === 'sync') return this.publish(r);
         if (m.t === 'leave') return this.end(r, '已离开房间，本次连接结束');
         const away = r.seats.find((x) => !x.send);
+        if (m.t === 'gift') {
+          if (typeof m.gift !== 'string' || !Object.hasOwn(gifts, m.gift)) return error('未知礼物');
+          if (r.round !== m.round || r.seats.length !== 2 || away)
+            return error('请等好友就座后再送礼');
+          const now = Date.now();
+          if (now < (p.nextGift ?? 0)) return error('送得太快了，请稍等');
+          p.nextGift = now + giftCooldown;
+          // 只转发当前连接的座位和白名单道具，不落盘、不放入重连快照。
+          const from = r.seats.indexOf(p);
+          for (const seat of r.seats)
+            seat.send?.({ t: 'gift', gift: m.gift, from, round: r.round });
+          return;
+        }
         if (m.t === 'cancel' && away && Date.now() - away.leftAt >= this.config.seatGraceMs)
           return this.end(r, '好友未返回，本局不计胜负');
         if (m.t === 'ready' && m.round === r.round && (!r.table || r.table.isOver())) {

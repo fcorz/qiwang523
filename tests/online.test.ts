@@ -6,9 +6,10 @@ import WebSocket from 'ws';
 import { startServer } from '../server/server';
 import { choose } from '../src/ai';
 import { victor, sum, type View } from '../src/rules';
-import type { ClientMessage, ServerMessage, RoomView } from '../src/protocol';
+import type { ClientMessage, ServerMessage, RoomView, GiftEvent } from '../src/protocol';
 
 class Peer {
+  gifts: GiftEvent[] = [];
   token = randomBytes(24).toString('hex');
   ws!: WebSocket;
   room!: RoomView;
@@ -27,7 +28,8 @@ class Peer {
             assert.deepEqual(r.game.plays, [{ seat: 1 - r.seat, cards: [] }]);
         }
         this.room = r;
-      } else if (m.t === 'error') this.errors.push(m.message);
+      } else if (m.t === 'gift') this.gifts.push(m);
+      else if (m.t === 'error') this.errors.push(m.message);
       else this.closed = m.message;
     });
     await new Promise<void>((resolve) => this.ws.once('open', () => resolve()));
@@ -68,6 +70,43 @@ test('自选房间号保留前导零，重号不占座，过期邀请不会创�
   await expired.join(port, '0012', false, false);
   assert.match(expired.closed, /不存在/);
   assert.equal(app.hub.stats().rooms, 0);
+});
+
+test('互动礼物校验房间、牌局、种类、发送者与冷却，回座不重播', async (t) => {
+  const app = startServer({ host: '127.0.0.1', port: 0 });
+  t.after(() => app.close());
+  const port = await app.ready;
+  const host = new Peer(),
+    guest = new Peer(),
+    isolated = new Peer();
+  await host.join(port);
+  await isolated.join(port);
+  const coffee = { t: 'gift', round: 0, gift: 'coffee' } as const;
+  host.send(coffee);
+  await until(() => host.errors.length === 1);
+  await guest.join(port, host.room.code);
+  host.send({ ...coffee, gift: '__proto__' } as unknown as ClientMessage);
+  host.send({ ...coffee, round: 1 });
+  await until(() => host.errors.length === 3);
+  const forged = { ...coffee, from: 1 };
+  host.send(forged);
+  host.send(coffee);
+  await until(() => host.errors.length === 4 && guest.gifts.length === 1);
+  assert.deepEqual(host.gifts, [{ ...coffee, from: 0 }]);
+  assert.deepEqual(guest.gifts, host.gifts);
+  guest.send({ ...coffee, gift: 'melon' });
+  await until(() => host.gifts.length === 2);
+  assert.equal(host.gifts[1].from, 1);
+  assert.deepEqual(isolated.gifts, []);
+  guest.ws.close();
+  await until(() => !host.room.online[1]);
+  const restored = new Peer();
+  restored.token = guest.token;
+  await restored.join(port, host.room.code, true);
+  restored.send(coffee);
+  await until(() => restored.errors.length === 1);
+  assert.deepEqual(restored.gifts, []);
+  assert.equal(host.gifts.length, 2);
 });
 
 test('双端联机完整对局、暗牌断线回座、重复提交、再来一局与超时解散', async (t) => {

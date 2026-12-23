@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { GiftAvatar, type GiftConnection } from './components/GiftAvatar';
 import { createRoot } from 'react-dom/client';
 import { Bot, UsersRound, History, Copy, ChevronLeft, Check, UserRound } from 'lucide-react';
 import { createDeck } from './core/cards';
@@ -106,7 +107,8 @@ function Online({
   request: RoomRequest;
   exit: (s: string) => void;
 }) {
-  const { room, connected, send, notice } = useRoom(request, name, exit);
+  const { room, connected, send, notice, gift } = useRoom(request, name, exit);
+  const self = useRef<HTMLSpanElement>(null);
   const [copied, setCopied] = useState(false);
   const [now, tick] = useState(Date.now);
   useEffect(() => {
@@ -136,6 +138,12 @@ function Online({
       </main>
     );
   const { seat, game, names, ready, online, round } = room;
+  const gifts: GiftConnection = {
+    me: seat,
+    event: gift?.round === round ? gift : undefined,
+    disabled: !connected || !online[1 - seat],
+    send: (gift) => send({ t: 'gift', gift, round }),
+  };
   const secs = Math.max(0, Math.ceil((room.waitUntil - now) / 1000));
   const link = roomUrl(room.code);
   const confirm = () => send({ t: 'ready', round });
@@ -160,6 +168,7 @@ function Online({
           names={names}
           round={round}
           online
+          gifts={gifts}
           ready={ready[seat]}
           act={(action) => send({ t: 'act', round, step: game.step, action })}
           again={confirm}
@@ -186,9 +195,15 @@ function Online({
           <div className="seats">
             {[0, 1].map((i) => (
               <div key={i}>
-                <span className="avatar">
-                  <UserRound />
-                </span>
+                {i !== seat && names[i] ? (
+                  <GiftAvatar name={names[i]} self={self} network={gifts}>
+                    <UserRound />
+                  </GiftAvatar>
+                ) : (
+                  <span className="avatar" ref={i === seat ? self : null}>
+                    <UserRound />
+                  </span>
+                )}
                 <b>{names[i] || '等待好友'}</b>
                 <small>
                   {!names[i]

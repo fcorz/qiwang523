@@ -6,6 +6,7 @@ import cannot from '../audio/voice/cannot.mp3?inline';
 import beat from '../audio/voice/beat.mp3?inline';
 import bomb from '../audio/voice/bomb.mp3?inline';
 import type { Call, Cue, Effect } from './cues';
+import type { Gift } from '../protocol';
 
 const clips: Record<Call, string> = { pass, cannot, beat, bomb };
 // 各段录音响度差异较大，保留原文件并在播放时平衡音量。
@@ -219,6 +220,35 @@ function noise(ac: AudioContext, t: number, d: number, level: number, from: numb
   src.connect(filter).connect(gain).connect(fx);
   src.start(t);
 }
+// 互动音效独立于真人报牌，沿用出牌音效的音量和静音设置。
+export function playGift(gift: Gift) {
+  if (!ctx || document.hidden || !preferences.effects) return;
+  const ac = ctx,
+    t = ac.currentTime + 0.005;
+  switch (gift) {
+    case 'coffee':
+      for (const f of [1210, 1860, 2440]) tone(ac, f, t, 0.38, 0.065);
+      tone(ac, 1710, t + 0.14, 0.28, 0.065);
+      break;
+    case 'rose':
+      [784, 988, 1175, 1568].forEach((f, i) => tone(ac, f, t + i * 0.075, 0.38, 0.09));
+      break;
+    case 'apple':
+    case 'melon':
+      for (const d of [0, 0.29]) {
+        noise(ac, t + d, 0.12, 0.42, 5800, 1350);
+        noise(ac, t + d + 0.045, 0.11, 0.32, 3300, 710);
+        if (gift === 'melon') tone(ac, 245, t + d + 0.09, 0.16, 0.15, 580);
+      }
+      break;
+    case 'egg':
+    case 'tomato':
+      noise(ac, t, 0.21, 0.65, gift === 'egg' ? 4600 : 1800, 390);
+      tone(ac, 290, t, 0.18, 0.26, 67);
+      for (let i = 0; i < 4; i++) tone(ac, 340 + i * 87, t + 0.06 + i * 0.043, 0.08, 0.08, 155);
+  }
+}
+
 export function playSound(name: Effect, delay = 0) {
   if (!ctx || document.hidden || !preferences.effects) return;
   const ac = ctx,
